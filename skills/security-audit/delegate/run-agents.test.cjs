@@ -701,7 +701,10 @@ test("agy settings and custom agent restrict tools, mount allowed directories re
   assert.ok(agySettings(writeOpts).permissions.allow.includes("write_file(/out/scratch)"));
   assert.ok(!agySettings(writeOpts).permissions.deny.includes("write_file(*)"));
   HARNESSES.agy.start(writeOpts, "P", work);
-  assert.match(fs.readFileSync(path.join(work, ".agents", "agents", AGENT, "agent.md"), "utf8"), /write_to_file/);
+  const writeAgentMd = fs.readFileSync(path.join(work, ".agents", "agents", AGENT, "agent.md"), "utf8");
+  assert.match(writeAgentMd, /write_file/);
+  assert.match(writeAgentMd, /edit_file/);
+  assert.match(writeAgentMd, /write_to_file/);
 });
 
 test("agy replies: stream-json tool calls, errors, headless permission denials, and refusals are parsed", (t) => {
@@ -798,7 +801,9 @@ const url = /Fetch the URL \\\`([^\\\`]+)\\\`/.exec(prompt)[1];
 function agySelfTest(t) {
   const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "run-agy-selftest-"));
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "run-agy-home-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(fakeHome, { recursive: true, force: true }));
   const agent = path.join(dir, "fake-agy.cjs");
   fs.writeFileSync(agent, FAKE_AGY);
   fs.writeFileSync(path.join(dir, "a.txt"), "one\n");
@@ -806,7 +811,7 @@ function agySelfTest(t) {
   return (mode) => {
     n += 1;
     return spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), "--harness", "agy", "--launcher", `${process.execPath} ${agent}`,
-      "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir, "--model", "gemini-4-hydrogen-low"], { encoding: "utf8", env: { ...process.env, FAKE_MODE: mode } });
+      "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir, "--model", "gemini-4-hydrogen-low"], { encoding: "utf8", env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, FAKE_MODE: mode } });
   };
 }
 

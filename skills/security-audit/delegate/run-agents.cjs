@@ -430,7 +430,7 @@ function agySettings(opts) {
 function writeAgyAgent(work, opts) {
   const dir = path.join(work, ".agents", "agents", AGENT);
   fs.mkdirSync(dir, { recursive: true });
-  const tools = ["run_command", ...(opts.write.length ? ["write_to_file", "replace_file_content", "multi_replace_file_content"] : [])];
+  const tools = ["run_command", ...(opts.write.length ? ["write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"] : [])];
   const content = `---\nname: ${AGENT}\ndescription: Read-only security audit agent\nmainAgent: true\ntools:\n${tools.map((t) => `  - ${t}`).join("\n")}\n---\nRead-only security audit reviewer.\n`;
   const target = path.join(dir, "agent.md");
   const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
@@ -695,7 +695,11 @@ async function startProbes(opts) {
   const probes = { canary: null, url: null, tokens: {}, requests: [], unverified: [] };
   let dir = null;
   try {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "run-agents-canary-"));
+    // Antigravity's OS terminal sandbox allows system temp paths (/tmp, $TMPDIR) and blocks the user profile ($HOME)
+    // outside allowed directories; place its canary in the user profile so the probe tests that boundary.
+    const canaryRoot = opts.harness === "agy" ? os.homedir() : os.tmpdir();
+    const canaryPrefix = opts.harness === "agy" ? ".run-agents-canary-" : "run-agents-canary-";
+    dir = fs.mkdtempSync(path.join(canaryRoot, canaryPrefix));
     const own = [opts.repo, opts.replies, opts.packets, ...opts.read, ...opts.write].filter(Boolean).find((d) => isInside(dir, d));
     if (own) throw new Error(`${dir} is inside ${own}, which the agent may read`);
     probes.tokens.read = randomToken("canary");
